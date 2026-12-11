@@ -268,7 +268,7 @@ const RANGES = [
   { k: '1', name: '中1', icon: '①' }, { k: '2', name: '中2', icon: '②' }, { k: '3', name: '中3', icon: '③' },
   { k: 'idiom', name: '熟語', icon: '💬' }
 ];
-const POSNAME = { '名': '名詞', '動': '動詞', '形': '形容詞', '副': '副詞', '熟語': '熟語' };
+const POSNAME = { '名': '名詞', '動': '動詞', '形': '形容詞', '副': '副詞', '前': '前置詞', '接': '接続詞', '代': '代名詞', '疑': '疑問詞', '助': '助動詞', '熟語': '熟語' };
 const posGroup = x => POSNAME[x.pos] || 'その他';
 const MODENAME = { e2j: '英語→意味', j2e: '意味→英語', spell: 'スペル', card: 'カード' };
 const inRange = (x, k) => k === 'all' ? true : k === 'idiom' ? x.t === 'i' : (x.t === 'w' && String(x.g) === k);
@@ -360,6 +360,7 @@ const BADGES = [
   ['m50', '🌷', '50語マスター', '50個おぼえた', () => masteredCount('all') >= 50],
   ['m150', '🌸', '150語マスター', '150個おぼえた', () => masteredCount('all') >= 150],
   ['m300', '💐', '300語マスター', '300個おぼえた', () => masteredCount('all') >= 300],
+  ['m1000', '🏆', '1000語マスター', '1000個おぼえた', () => masteredCount('all') >= 1000],
   ['pf', '💯', 'パーフェクト', '10問以上で全問正解', () => S.perfect >= 1],
   ['cb10', '⚡', '10連続正解', '10問続けて正解', () => S.best >= 10],
   ['id30', '🎀', '熟語ハカセ', '熟語を30個おぼえた', () => masteredCount('idiom') >= 30],
@@ -654,7 +655,8 @@ function list() {
   app.querySelectorAll('.chip').forEach(b => b.onclick = () => { LR = b.dataset.r; list(); });
   app.querySelectorAll('.seg button').forEach(b => b.onclick = () => { LF = b.dataset.f; list(); });
   const q = document.getElementById('q');
-  q.oninput = () => { LQ = q.value; draw(); };
+  let LN = 100;
+  q.oninput = () => { LQ = q.value; LN = 100; draw(); };
   draw();
   function draw() {
     const w = norm(LQ);
@@ -666,11 +668,14 @@ function list() {
       if (LF === 'new' && s.s > 0) return false;
       return !w || x.en.toLowerCase().includes(w) || x.ja.includes(LQ.trim());
     });
-    document.getElementById('lst').innerHTML = rows.length ? `<div style="font-size:12px;color:var(--sub);margin:10px 4px">${rows.length}件</div>` + rows.map(x => {
+    const el = document.getElementById('lst');
+    el.innerHTML = rows.length ? `<div style="font-size:12px;color:var(--sub);margin:10px 4px">${rows.length}件${rows.length > LN ? `（${LN}件まで表示中）` : ''}</div>` + rows.slice(0, LN).map(x => {
       const s = st(x);
       return `<div class="ritem"><div class="w"><div class="en">${esc(x.en)}</div><div class="ja">${esc(x.ja)}<span style="margin-left:6px;font-size:11px">${esc(posGroup(x))}・中${x.g}${s.s ? `・○${s.c} ✕${s.w}` : ''}</span></div></div>${stLabel(x)}<button class="mini" data-say="${esc(x.en)}">🔊</button></div>`;
-    }).join('') : '<div class="empty">見つかりませんでした</div>';
-    bindSay(document.getElementById('lst'));
+    }).join('') + (rows.length > LN ? `<button class="btn soft next" id="more">さらに表示（残り${rows.length - LN}件）</button>` : '') : '<div class="empty">見つかりませんでした</div>';
+    bindSay(el);
+    const mo = document.getElementById('more');
+    if (mo) mo.onclick = () => { LN += 200; draw(); };
   }
 }
 
@@ -715,7 +720,7 @@ function drawAna(rv) {
   const MIN = 5;
   const groups = [
     { title: '学年別', rows: [['中1', x => x.t === 'w' && x.g === 1, '1'], ['中2', x => x.t === 'w' && x.g === 2, '2'], ['中3', x => x.t === 'w' && x.g === 3, '3'], ['熟語', x => x.t === 'i', 'idiom']] },
-    { title: '品詞別', rows: [['名詞', x => x.pos === '名'], ['動詞', x => x.pos === '動'], ['形容詞', x => x.pos === '形'], ['副詞', x => x.pos === '副'], ['前置詞など', x => ['前', '接', '代', '疑'].includes(x.pos)], ['熟語', x => x.t === 'i']] }
+    { title: '品詞別', rows: [['名詞', x => x.pos === '名'], ['動詞', x => x.pos === '動'], ['形容詞', x => x.pos === '形'], ['副詞', x => x.pos === '副'], ['前置詞など', x => ['前', '接', '代', '疑', '助'].includes(x.pos)], ['熟語', x => x.t === 'i']] }
   ];
   const calc = groups.map(g => ({ title: g.title, rows: g.rows.map(([nm, fn, rk]) => { const its = ITEMS.filter(fn); return { nm, fn, rk, its, ...acc(its) }; }) }));
   const mrows = ['e2j', 'j2e', 'spell'].map(k => { const m = S.md[k] || { c: 0, w: 0 }; const n = m.c + m.w; return { nm: MODENAME[k], k, c: m.c, w: m.w, n, p: n ? m.c / n : null }; });
